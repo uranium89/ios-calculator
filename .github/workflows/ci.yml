@@ -77,3 +77,7 @@ jobs:
             -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.ipad }}" \
             CODE_SIGNING_ALLOWED=NO \
             SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+      - name: Collect crash reports
+        if: failure()
+        run: |
+          find ~/Library/Logs/DiagnosticReports -name 'CalculatorApp*' -mmin -90 -print -exec head -120 {} \; || true
