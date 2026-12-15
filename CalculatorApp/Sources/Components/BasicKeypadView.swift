@@ -6,6 +6,7 @@ struct BasicKeypadView: View {
     let session: CalculatorSession
     let theme: CalculatorTheme
     var onModeToggle: () -> Void = {}
+    var onKeyFeedback: ((CalculatorKey) -> Void)?
 
     private var clearKey: CalculatorKey {
         session.expressionText.isEmpty ? .allClear : .backspace
@@ -60,7 +61,10 @@ struct BasicKeypadView: View {
             role: role(for: key),
             isActive: session.activeOperatorHighlight == key,
             theme: theme,
-            action: { session.press(key) }
+            action: {
+                session.press(key)
+                onKeyFeedback?(key)
+            }
         )
     }
 

@@ -20,10 +20,12 @@ struct CalculatorButton: View {
     let theme: CalculatorTheme
     let action: () -> Void
 
+    @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 28
+
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 28, weight: .regular, design: .rounded))
+                .font(.system(size: titleSize, weight: .regular, design: .rounded))
                 .minimumScaleFactor(0.4)
                 .lineLimit(1)
                 .foregroundStyle(isActive || isSecondActive ? theme.activeOperatorForeground : foreground)

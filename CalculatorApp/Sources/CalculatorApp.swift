@@ -31,6 +31,19 @@ struct CalculatorApp: App {
         WindowGroup {
             ContentView(session: session, historyStore: history)
         }
+        .commands {
+            CommandMenu("Calculator") {
+                Button("Basic Mode") {
+                    session.mode = .basic
+                }
+                .keyboardShortcut("1", modifiers: .command)
+
+                Button("Scientific Mode") {
+                    session.mode = .scientific
+                }
+                .keyboardShortcut("2", modifiers: .command)
+            }
+        }
     }
 
     /// Builds the on-device store, falling back to memory (and finally to an

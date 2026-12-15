@@ -102,6 +102,7 @@ struct HistoryView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("history-entry")
         .contextMenu {
             Button("Load Expression") {
                 session.restore(expression: entry.expression, result: entry.result, asExpression: true)

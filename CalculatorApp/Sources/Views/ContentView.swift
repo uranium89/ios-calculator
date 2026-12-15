@@ -1,5 +1,6 @@
 import CalculatorCore
 import SwiftUI
+import UIKit
 
 /// Root adaptive layout: compact phone UI with a History sheet, or the regular
 /// iPad UI with a persistent collapsible History sidebar.
@@ -11,6 +12,9 @@ struct ContentView: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("appearanceMode") private var appearanceRaw = AppearanceMode.system.rawValue
+    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+    @FocusState private var isKeyboardFocused: Bool
+    @State private var haptics = HapticService()
     @State private var showingHistory = false
     @State private var isSidebarVisible = true
 
@@ -33,6 +37,29 @@ struct ContentView: View {
             content(for: layout, in: proxy.size)
                 .background(theme.background)
                 .preferredColorScheme(appearance.colorScheme)
+        }
+        .focusable()
+        .focused($isKeyboardFocused)
+        .focusEffectDisabled()
+        .onKeyPress(phases: .down) { press in
+            handleKeyPress(press)
+        }
+        .onAppear {
+            haptics.isEnabled = hapticsEnabled
+            haptics.prepare()
+            isKeyboardFocused = true
+        }
+        .onChange(of: hapticsEnabled) { _, enabled in
+            haptics.isEnabled = enabled
+        }
+        .onChange(of: session.isError) { _, isError in
+            guard isError else { return }
+            haptics.error()
+            announce("Error")
+        }
+        .onChange(of: session.hasCommittedResult) { _, committed in
+            guard committed else { return }
+            announce("Result \(session.displayResult)")
         }
     }
 
@@ -102,6 +129,7 @@ struct ContentView: View {
             } label: {
                 Image(systemName: opensHistorySheet ? "clock.arrow.circlepath" : "sidebar.left")
             }
+            .accessibilityIdentifier("history-toggle")
             .accessibilityLabel(opensHistorySheet ? "History" : "Toggle history sidebar")
 
             Spacer()
@@ -118,6 +146,7 @@ struct ContentView: View {
                         Text(mode.label).tag(mode.rawValue)
                     }
                 }
+                Toggle("Haptics", isOn: $hapticsEnabled)
             } label: {
                 Image(systemName: "paintbrush")
             }
@@ -132,16 +161,70 @@ struct ContentView: View {
     private func keypad(for layout: LayoutMode) -> some View {
         switch layout {
         case .compactBasic, .regularBasic:
-            BasicKeypadView(session: session, theme: theme, onModeToggle: toggleMode)
+            BasicKeypadView(
+                session: session,
+                theme: theme,
+                onModeToggle: toggleMode,
+                onKeyFeedback: hapticFeedback
+            )
         case .compactPortraitScientific:
-            ScientificKeypadView(session: session, theme: theme, compact: true, onModeToggle: toggleMode)
+            ScientificKeypadView(
+                session: session,
+                theme: theme,
+                compact: true,
+                onModeToggle: toggleMode,
+                onKeyFeedback: hapticFeedback
+            )
         case .compactLandscapeScientific, .regularScientific:
-            ScientificKeypadView(session: session, theme: theme, compact: false, onModeToggle: toggleMode)
+            ScientificKeypadView(
+                session: session,
+                theme: theme,
+                compact: false,
+                onModeToggle: toggleMode,
+                onKeyFeedback: hapticFeedback
+            )
         }
     }
 
     private func toggleMode() {
         session.mode = session.mode == .basic ? .scientific : .basic
+    }
+
+    private func hapticFeedback(for key: CalculatorKey) {
+        haptics.impact(for: key)
+    }
+
+    private func handleKeyPress(_ press: KeyPress) -> KeyPress.Result {
+        guard let action = KeyboardShortcutMapper.action(for: press.key, modifiers: press.modifiers) else {
+            return .ignored
+        }
+
+        switch action {
+        case .key(let key):
+            haptics.impact(for: key)
+            session.press(key)
+        case .copyResult:
+            UIPasteboard.general.string = session.previewResult ?? session.displayResult
+        case .paste:
+            if let text = UIPasteboard.general.string {
+                session.paste(text)
+            }
+        case .toggleHistory:
+            if horizontalSizeClass == .regular {
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    isSidebarVisible.toggle()
+                }
+            } else {
+                showingHistory = true
+            }
+        case .setMode(let mode):
+            session.mode = mode
+        }
+        return .handled
+    }
+
+    private func announce(_ message: String) {
+        UIAccessibility.post(notification: .announcement, argument: message)
     }
 }
 
