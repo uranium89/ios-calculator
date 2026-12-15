@@ -33,32 +33,51 @@ jobs:
         run: brew install xcodegen
       - name: Generate Xcode project
         run: xcodegen generate
-      - name: Resolve iOS Simulator
+      - name: Resolve iOS Simulators
         id: simulator
         run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          resolve() {
+            xcrun simctl list devices available -j | python3 -c '
           import json, sys
           devices = json.load(sys.stdin)["devices"]
-          iphones = [
+          prefix = sys.argv[1]
+          matches = [
               device["udid"]
               for runtime in sorted(devices)
               for device in devices[runtime]
-              if device["name"].startswith("iPhone")
+              if device["name"].startswith(prefix)
           ]
-          print(iphones[-1] if iphones else "")
-          ')
-          if [ -z "$UDID" ]; then
-            echo "No available iPhone simulator found" >&2
+          print(matches[-1] if matches else "")
+          ' "$1"
+          }
+          IPHONE_UDID=$(resolve iPhone)
+          IPAD_UDID=$(resolve iPad)
+          if [ -z "$IPHONE_UDID" ] || [ -z "$IPAD_UDID" ]; then
+            echo "No available iPhone or iPad simulator found" >&2
             exit 1
           fi
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          echo "Using simulator $UDID"
-      - name: Build and test CalculatorApp
+          echo "iphone=$IPHONE_UDID" >> "$GITHUB_OUTPUT"
+          echo "ipad=$IPAD_UDID" >> "$GITHUB_OUTPUT"
+          echo "Using iPhone $IPHONE_UDID and iPad $IPAD_UDID"
+      - name: Build and test on iPhone
         run: |
           set -o pipefail
           xcodebuild test \
             -project CalculatorApp.xcodeproj \
             -scheme CalculatorApp \
-            -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
+            -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.iphone }}" \
             CODE_SIGNING_ALLOWED=NO \
             SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+      - name: Build and test on iPad
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project CalculatorApp.xcodeproj \
+            -scheme CalculatorApp \
+            -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.ipad }}" \
+            CODE_SIGNING_ALLOWED=NO \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+      - name: Collect crash reports
+        if: failure()
+        run: |
+          find ~/Library/Logs/DiagnosticReports -name 'CalculatorApp*' -mmin -90 -print -exec head -120 {} \; || true

@@ -11,6 +11,7 @@ struct ScientificKeypadView: View {
     let theme: CalculatorTheme
     var compact: Bool = true
     var onModeToggle: () -> Void = {}
+    var onKeyFeedback: ((CalculatorKey) -> Void)?
 
     private let rows: [[CalculatorKey?]] = [
         [.leftParen, .rightParen, .mc, .mPlus, .mMinus, .mr],
@@ -25,12 +26,22 @@ struct ScientificKeypadView: View {
         if compact {
             VStack(spacing: 10) {
                 scientificGrid
-                BasicKeypadView(session: session, theme: theme, onModeToggle: onModeToggle)
+                BasicKeypadView(
+                    session: session,
+                    theme: theme,
+                    onModeToggle: onModeToggle,
+                    onKeyFeedback: onKeyFeedback
+                )
             }
         } else {
             HStack(alignment: .top, spacing: 10) {
                 scientificGrid
-                BasicKeypadView(session: session, theme: theme, onModeToggle: onModeToggle)
+                BasicKeypadView(
+                    session: session,
+                    theme: theme,
+                    onModeToggle: onModeToggle,
+                    onKeyFeedback: onKeyFeedback
+                )
             }
         }
     }
@@ -65,7 +76,10 @@ struct ScientificKeypadView: View {
             isActive: session.activeOperatorHighlight == key,
             isSecondActive: key == .secondFunction && session.isSecondActive,
             theme: theme,
-            action: { session.press(key) }
+            action: {
+                session.press(key)
+                onKeyFeedback?(key)
+            }
         )
     }
 }

@@ -37,6 +37,7 @@ struct DisplayView: View {
                 .textSelection(.enabled)
                 .gesture(swipeBackspace)
                 .contextMenu { contextMenu }
+                .accessibilityIdentifier("display-result")
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
