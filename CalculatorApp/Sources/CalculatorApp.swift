@@ -6,29 +6,36 @@ import SwiftUI
 @main
 struct CalculatorApp: App {
     @State private var session: CalculatorSession
-    @State private var historyStore: SwiftDataHistoryStore?
+    private let history: any HistoryStoring
 
     init() {
         let session = CalculatorSession()
         let store = Self.makeHistoryStore()
+
+        let history: any HistoryStoring
         if let store {
-            session.onCalculationCommitted = { expression, result, mode in
-                try? store.add(expression: expression, result: result, mode: mode)
-            }
+            history = store
+        } else {
+            history = InMemoryHistoryStore()
         }
+
+        session.onCalculationCommitted = { expression, result, mode in
+            try? history.add(expression: expression, result: result, mode: mode)
+        }
+
         _session = State(initialValue: session)
-        _historyStore = State(initialValue: store)
+        self.history = history
     }
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(session: session, historyStore: history)
         }
     }
 
-    /// Builds the on-device store, falling back to memory (and finally `nil`)
-    /// so a corrupt store can never crash the app at launch. CloudKit sync is
-    /// explicitly disabled: History stays local.
+    /// Builds the on-device store, falling back to memory (and finally to an
+    /// in-memory History store in `init`) so a corrupt store can never crash
+    /// the app at launch. CloudKit sync is explicitly disabled.
     private static func makeHistoryStore() -> SwiftDataHistoryStore? {
         let persistent = ModelConfiguration(cloudKitDatabase: .none)
         if let container = try? ModelContainer(for: StoredHistoryEntry.self, configurations: persistent) {
@@ -40,22 +47,4 @@ struct CalculatorApp: App {
         }
         return nil
     }
-}
-
-struct ContentView: View {
-    var body: some View {
-        VStack(spacing: 8) {
-            Text("Calculator")
-                .font(.largeTitle.bold())
-            Text("Core v\(CalculatorCoreInfo.version)")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-#Preview {
-    ContentView()
 }

@@ -1,8 +1,14 @@
+import CalculatorCore
 import XCTest
 @testable import CalculatorApp
 
 final class CalculatorAppTests: XCTestCase {
-    func testAppTargetLoads() {
-        XCTAssertNotNil(ContentView())
+    @MainActor
+    func testContentViewCanBeConstructed() {
+        let view = ContentView(
+            session: CalculatorSession(),
+            historyStore: InMemoryHistoryStore()
+        )
+        XCTAssertNotNil(view)
     }
 }
